@@ -1,0 +1,59 @@
+# One entry per speaker tag used in the script. `fx` is an ffmpeg audio filter chain applied to every line that
+# speaker says; leave it empty for "as recorded". `eleven_voice` is the ElevenLabs voice ID for speech-to-speech
+# conversion (null = not converted; the raw read is used). The API key is ONLY ever read from the
+# ELEVENLABS_API_KEY environment variable — never put it in this file.
+#
+# fx building blocks (chain with commas):
+#   pitch down ~2 semitones:  asetrate=48000*0.89,aresample=48000,atempo=1.1236
+#   pitch up   ~2 semitones:  asetrate=48000*1.12,aresample=48000,atempo=0.8929   (keep |semitones| <= 4)
+#   small room:               aecho=0.8:0.6:20:0.25
+#   big hall:                 aecho=0.8:0.7:60|120:0.3|0.2
+#   telephone / intercom:     highpass=f=300,lowpass=f=3400
+#   tighter/closer:           acompressor=threshold=-18dB:ratio=3:attack=5:release=80
+#   normalize loudness:       loudnorm=I=-18:TP=-1.5:LRA=8
+# Once a speaker is converted through ElevenLabs, drop any asetrate/atempo pitch shift from its fx.
+
+sample_rate: 48000
+crossfade_ms: 25          # join between consecutive lines
+sfx_gain_db: -6
+music_gain_db: -14        # beds sit under dialogue; raise for a full-volume sting
+music_fade_in_s: 0.8
+music_fade_out_s: 2.0
+card_seconds_min: 1.2     # a card that lands between lines is held at least this long
+
+# export_speakers.py --clean: denoise, cut rumble, level — before the voice tool hears it
+cleanup: "afftdn=nf=-28:nr=12,highpass=f=80,loudnorm=I=-18:TP=-2:LRA=9"
+
+# ElevenLabs speech-to-speech defaults
+eleven:
+  stability: 0.75
+  similarity_boost: 0.75
+  style: 0.0
+  use_speaker_boost: true
+
+voices:
+  HOST:
+    eleven_voice: null      # the performer's own voice: leave null
+    label: Host
+    fx: "acompressor=threshold=-18dB:ratio=3:attack=5:release=80"
+    gain_db: 0
+  HOST-VLOG:
+    eleven_voice: null      # same person, different room
+    label: Host (to camera)
+    fx: "highpass=f=200,lowpass=f=7000,acompressor=threshold=-20dB:ratio=4,treble=g=3"
+    gain_db: 0
+  GUEST:
+    eleven_voice: null      # paste an ElevenLabs voice ID here to convert this speaker
+    label: Guest
+    fx: ""
+    gain_db: 0
+  PHONE:
+    eleven_voice: null
+    label: Voice on the phone
+    fx: "highpass=f=300,lowpass=f=3400,acompressor=threshold=-20dB:ratio=6"
+    gain_db: -2
+  NARRATOR:
+    eleven_voice: null
+    label: Narrator
+    fx: ""
+    gain_db: 0

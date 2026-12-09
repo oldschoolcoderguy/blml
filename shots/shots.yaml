@@ -1,0 +1,33 @@
+# SHOT LIBRARY — one entry per [CUT name]. The script carries the name; this file says what the picture is.
+#   prompt   what to generate (the style line and the set text are prepended automatically)
+#   set      a location block from `sets:` below
+#   refs     canon tags to attach (refs/refs.yaml); tags also auto-attach when their match words appear in the prompt
+#   norefs   tags that must NOT auto-attach (the shot a reference is cropped FROM)
+#   reuse    same image file as another shot      file: explicit filename      notes: for you
+#   crops    named regions {name: [x, y, w, h]} as fractions of the frame — the inserts the video cuts to
+#   faces    {SPEAKER: crop-name} — which crop to cut to when that speaker talks (rhythm: speaker)
+#   parked   true = not in the current episode; kept for later
+# `python shotcheck.py episodes/ep01.blml --prompts` writes the work order: every prompt, its ATTACH list, the
+# dialogue it plays under; a missing image renders as a labelled placeholder until you drop one in.
+
+style: 'ONE LINE THAT DEFINES THE LOOK. Paste-verbatim material: medium, grain, light, palette, composition, what the
+  humour is NOT (no exaggerated faces, etc). Everything real-world uses this line.'
+sets:
+  kitchen: 'The kitchen: one warm light over the table, the window black, a kettle, the radio. Same furniture in the same
+    places every time.'
+  street: 'The street outside at night: one streetlight, parked cars, nothing moving.'
+shots:
+  kitchen-01:
+    set: kitchen
+    refs: [host]
+    prompt: 'Wide from the doorway: the host at the table from behind, a mug, the radio on, the guest in the chair
+      opposite, listening.'
+    crops:
+      host: [0.05, 0.10, 0.50, 0.90]
+      guest: [0.50, 0.15, 0.45, 0.70]
+      radio: [0.60, 0.05, 0.30, 0.35]
+    faces: {HOST: host, GUEST: guest}
+    notes: 'The establishing shot. Approve it before anything else in the kitchen; derive close-ups as crops.'
+  street-01:
+    set: street
+    prompt: 'The street from the kitchen window, nobody in it.'

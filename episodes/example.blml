@@ -1,0 +1,25 @@
+# EXAMPLE — a one-minute BLML script. Lines starting with # are notes; the tools ignore them.
+# Speaker tags must exist in voices.yaml. One line = one line of dialogue; never wrap.
+
+[CUT kitchen-01]
+[STAMP "TUESDAY, 11:52 PM"]
+[MUSIC bed-quiet]
+[PAUSE 1.5]
+[MUSIC stop]
+HOST: You said you'd be here at nine.
+GUEST: I said I'd try to be here at nine.
+[SFX phone-ring]
+[PAUSE 0.8]
+PHONE: Please hold for mid-level management.
+HOST: Not now.
+# the guest looks at the radio; the picture changes here because the next line needs it
+[CUT street-01]
+GUEST: Somebody's outside.
+[SFX door]
+[CARD "ONE HOUR EARLIER"]
+[PAUSE 1.5]
+[CUT kitchen-01]
+HOST-VLOG: Hi. It's me. Here's how this started.
+[SFX 3d6]
+[PAUSE 1.0]
+HOST: Three sixes. That's new.

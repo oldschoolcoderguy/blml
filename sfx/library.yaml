@@ -1,0 +1,7 @@
+# [SFX name] in a script -> the entry here -> a file in sfx/.  A bare sfx/<name>.wav also works with no entry.
+# file: relative to sfx/.  gain_db: per-cue trim on top of sfx_gain_db.  aliases: other names scripts may use.
+# source/license are for you, so a year from now you know where a sound came from and whether it's clear.
+sfx:
+  door:        {file: door.wav,        source: own, license: own}
+  phone-ring:  {file: phone-ring.wav,  source: TBD, aliases: [ring]}
+  d6:          {file: d6.wav,          source: own, license: own, note: "one die; [SFX 3d6] builds three from it"}

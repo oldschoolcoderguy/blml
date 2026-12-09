@@ -1,0 +1,14 @@
+# Canon registry — "this object again". One tag per recurring thing; `file` is the approved reference image in this
+# folder (default <tag>.png); `sentence` is appended to any prompt that uses the tag; `match` words pull the tag in
+# automatically when they appear in a shot's prompt. A shot names tags explicitly with "# refs: a, b" right after its
+# [CUT] in the script, or refs: [a, b] in shots/shots.yaml, and refuses one with norefs: [a].
+# Rule: once a tag has an image, the image is canon; the sentence serves the picture, not the other way round.
+refs:
+  host:
+    file: host.png
+    match: [host]
+    sentence: The same person as the attached reference, seen as the reference shows them.
+  prop:
+    file: prop.png
+    match: [prop, the box]
+    sentence: The same object as the attached reference, same markings, same wear.

@@ -1,0 +1,14 @@
+# Where generated output goes, relative to this folder (or absolute; ~ = your user folder).
+# Keep build OUT of any synced folder (Dropbox etc.) — it churns. Exports are the finished mixes/videos, timestamped.
+build_dir: ../build
+exports_dir: ../exports
+
+# Video rhythm (override per build with --rhythm / --max-hold / --push).
+#   hold     one picture per [CUT], slow push
+#   beat     a hold longer than max_hold alternates wide -> insert -> wide, cutting on line boundaries
+#   speaker  cut to the speaker's crop on every speaker change (shots.yaml crops:/faces:); the beat keeps running
+#            inside anything longer than max_hold
+video:
+  rhythm: speaker
+  max_hold: 8
+  push: 0.06
