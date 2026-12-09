@@ -36,6 +36,8 @@ def main():
     ap.add_argument('--rev', type=int, default=1)
     ap.add_argument('--tighten', type=float, default=None, help='override [FORMAT tighten=]: gap kept between lines (s)')
     ap.add_argument('--no-captions', action='store_true')
+    ap.add_argument('--lead', type=float, default=0.2,
+                    help='seconds kept before a line\'s first word when other speech is close; lower it to cut mouth noise')
     ap.add_argument('--font', default='Arial')
     a = ap.parse_args()
 
@@ -44,6 +46,7 @@ def main():
     out_dir = os.path.join(P.build_dir(a.project), name)
     os.makedirs(out_dir, exist_ok=True)
     lines = S.parse(a.script)
+    V.normalise_script(lines)      # 'forty-two' and '42' are the same thing said aloud
     fmt = V.parse_format(lines)
     if a.tighten is not None:
         fmt['tighten'] = a.tighten
@@ -64,8 +67,21 @@ def main():
             warnings.append(f'weak sync match ({peak:.2f}) between camera sound and {os.path.basename(a.audio)}: '
                             f'check lip sync; a clap at the start of the take fixes this')
 
-    # words (cached per audio file + backend + model, same scheme as pipeline.py)
-    h = hashlib.md5(open(audio, 'rb').read()).hexdigest()[:10]
+    # words (cached per take + backend + model, same scheme as pipeline.py)
+    # a take with no sound cannot be aligned: say so now instead of guessing every line
+    import numpy as np
+    level = M.load_mono(audio, 16000)
+    peak = float(np.max(np.abs(level))) if len(level) else 0.0
+    peak_db = 20 * np.log10(peak) if peak > 0 else -120.0
+    if peak_db < -40:
+        sys.exit(f'The sound in {os.path.basename(a.audio or a.take)} is silent or nearly so (peak {peak_db:.0f} dB). '
+                 f'Play the file: if you cannot hear yourself, the microphone was muted or the wrong device was '
+                 f'recorded. Nothing was built.')
+    if peak_db < -20:
+        warnings.append(f'the take is quiet (peak {peak_db:.0f} dB); recognition may suffer. Aim for peaks near -6 dB')
+
+    # keyed on the take file itself, like pipeline.py, so conform.py finds this transcription
+    h = hashlib.md5(open(a.take, 'rb').read()).hexdigest()[:10]
     cache = os.path.join(P.build_dir(a.project), f'asr-{h}-{a.backend}-{a.model}.json')
     if a.reuse and os.path.exists(cache):
         words = [tuple(w) for w in json.load(open(cache))]
@@ -78,6 +94,9 @@ def main():
         print(f'transcribing with faster-whisper {a.model}…', file=sys.stderr)
         words = A.transcribe(audio, model_size=a.model); json.dump(words, open(cache, 'w'))
 
+    if not words:
+        sys.exit('The recogniser heard no words in this take. Play the file and check the sound. Nothing was built.')
+    words = V.normalise_words(words)
     report = A.align(lines, words)
     hits = getattr(A.align, 'last_hits', {})
     # each line's last good reading in the transcript, taken before snapping widens lines to whole pauses
@@ -94,7 +113,18 @@ def main():
     total_in = M.load_mono(audio, SR).shape[0] / SR
     segs = A.boundaries(lines, total_in)
     fine = A.speech_chunks(audio, noise_db=a.noise_db, min_sil=0.12)
-    extents = V.speech_extents(lines, segs, fine, word_ext, pad=fmt['tighten'] / 2)
+    extents, how = V.speech_extents(lines, segs, fine, word_ext, pad=fmt['tighten'] / 2, lead=a.lead)
+    absent = [l for l in S.dialogue(lines) if how.get(l.idx) == 'absent']
+    if absent:
+        print(f'{len(absent)} line(s) are NOT IN THE TAKE (nothing was said there) and are left out of the clips:', file=sys.stderr)
+        for l in absent:
+            print(f'  ABSENT   src:{l.src_line:4}  {l.text[:60]}', file=sys.stderr)
+    guessed = [l for l in S.dialogue(lines) if how.get(l.idx) == 'pauses']
+    if guessed:
+        print(f'{len(guessed)} of {len(S.dialogue(lines))} lines were not recognised and were placed by pauses alone — '
+              f'check these in the clips (run conform.py to see what was said there):', file=sys.stderr)
+        for l in guessed:
+            print(f'  GUESSED  src:{l.src_line:4}  {l.text[:60]}', file=sys.stderr)
 
     head, variants, body = V.sections(lines)
     if not variants:
@@ -111,7 +141,8 @@ def main():
         mp4 = V.render_clip(out_name, psegs, stamps, total, a.take, audio, a.project, out_dir, fmt, warnings, a.font)
         built.append({'file': os.path.basename(mp4), 'variant': vname, 'seconds': round(total, 2),
                       'lines': [{'src_line': s['line'].src_line, 't': round(s['t'], 3), 'take_in': round(s['src'][0], 3),
-                                 'take_out': round(s['src'][1], 3), 'text': s['line'].text} for s in psegs]})
+                                 'take_out': round(s['src'][1], 3), 'placed_by': how.get(s['line'].idx),
+                                 'text': s['line'].text} for s in psegs]})
         print(f'{os.path.basename(mp4)}: {total:.1f}s, {len(psegs)} lines', file=sys.stderr)
     json.dump(built, open(os.path.join(out_dir, 'clips.json'), 'w', encoding='utf-8'), indent=1)
 

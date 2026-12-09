@@ -12,12 +12,18 @@
     [MUSIC stop]               fade the bed out here
     SPEAKER:  dialogue text    a dialogue line (speaker tag must match voices.yaml)
 
+Video clips (clip.py) add four tags; the radioplay pipeline parses them and ignores them:
+    [FORMAT 9:16 captions=on tighten=0.15]   output shape, burned-in captions, gap left between lines (s)
+    [VARIANT name] ... [BODY]  one output file per variant: the variant's lines, then everything after [BODY]
+    [CAM] / [CAM zoom=1.15]    the picture is the take's own video, optionally punched in
+    [STAMP off]                clear the stamp
+
 Every non-blank line is one of the above. Dialogue may not wrap; one line = one line.
 """
 import re
 from dataclasses import dataclass, field
 
-TAG_RE = re.compile(r'^\[(CUT|CARD|STAMP|OVERLAY|SFX|PAUSE|MUSIC)\s*(.*?)\]\s*$', re.I)
+TAG_RE = re.compile(r'^\[(CUT|CARD|STAMP|OVERLAY|SFX|PAUSE|MUSIC|FORMAT|VARIANT|BODY|CAM)\s*(.*?)\]\s*$', re.I)
 SPK_RE = re.compile(r'^([A-Z][A-Z0-9_\- ]{0,30}):\s*(.+)$')
 WORD_RE = re.compile(r"[a-z0-9']+")
 

@@ -3,7 +3,7 @@
 The script's dialogue lines are located in the take (rp.align), each line is trimmed to its speech, the gaps
 are tightened, and the kept lines are joined in script order. [VARIANT]/[BODY] produce several files from one
 take. Captions and [STAMP] text are burned in with libass. Nothing here knows about any particular show."""
-import difflib, hashlib, json, math, os, subprocess
+import difflib, hashlib, json, math, os, re, subprocess
 import numpy as np
 from .mix import ffmpeg, find_asset, load_mono
 
@@ -53,9 +53,45 @@ def sections(lines):
     return head, [(n, variants[n]) for n in order], body
 
 
+# ----------------------------------------------------------------------------- numbers: "42" vs "forty-two"
+
+_ONES = ('zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen '
+         'seventeen eighteen nineteen').split()
+_TENS = 'twenty thirty forty fifty sixty seventy eighty ninety'.split()
+
+
+def spell(tok):
+    """One normalised token -> the words a person says. A recogniser writes '42' or 'h2' where the script
+    says 'forty-two' or 'H two'; matching happens on the spoken form so both sides agree."""
+    if tok.isdigit() and len(tok) <= 2:
+        n = int(tok)
+        if n < 20:
+            return [_ONES[n]]
+        return [_TENS[n // 10 - 2]] + ([_ONES[n % 10]] if n % 10 else [])
+    m = re.fullmatch(r"([a-z']+)(\d{1,2})", tok)
+    if m:
+        return [m.group(1)] + spell(m.group(2))
+    return [tok]
+
+
+def normalise_script(lines):
+    for l in lines:
+        if l.kind == 'dialogue':
+            l.words = [p for w in l.words for p in spell(w)]
+
+
+def normalise_words(asr_words):
+    out = []
+    for w, s, e in asr_words:
+        parts = spell(w)
+        d = (e - s) / len(parts)
+        out += [(p, s + i * d, s + (i + 1) * d) for i, p in enumerate(parts)]
+    return out
+
+
 # ----------------------------------------------------------------------------- where each line really is
 
-def word_extents(dlg, asr_words, min_ratio=0.7):
+def word_extents(dlg, asr_words, min_ratio=0.6):
     """For each dialogue line, the (start, end) of its LAST good reading in the transcript, or nothing if no
     stretch of the transcript matches it well. Search between the neighbouring lines; take the best-matching
     window, then move to a later one only if it does not overlap and matches about as well (a clean re-read
@@ -91,24 +127,53 @@ def word_extents(dlg, asr_words, min_ratio=0.7):
     return out
 
 
-def speech_extents(lines, segs, fine_chunks, word_ext, pad):
-    """For each dialogue line: the stretch of the take to keep. Start from the line's segment (boundaries in
-    the middle of real pauses), keep only the speech inside it, and when the line was read more than once keep
-    from the reading the word aligner chose (its LAST good one) onward, so the flub is dropped."""
-    out = {}
+def speech_extents(lines, segs, fine_chunks, word_ext, pad, lead=0.2, tail=0.5, max_reach=1.5):
+    """For each dialogue line: the stretch of the take to keep, and how it was found.
+
+    'words'  the line's last good reading in the transcript, widened to the edge of the speech around it (so
+             the first breath and the last consonant survive) but never into a neighbouring line. This does not
+             depend on the pauses, so lines run together or split by a mid-line pause still cut correctly.
+    'pauses' no reading matched: fall back to the line's snapped segment, trimmed to the speech inside it.
+    'absent' no reading matched and there is no speech where the line should be: the line is left out.
+    Returns ({idx: (start, end)}, {idx: 'words'|'pauses'})."""
+    dlg = [l for l, _, _ in segs]
+    out, how = {}, {}
+    known = [(l.idx, word_ext[l.idx]) for l in dlg if l.idx in word_ext]
+    for n, (idx, (ws, we)) in enumerate(known):
+        prev_e = known[n - 1][1][1] if n else None
+        next_s = known[n + 1][1][0] if n + 1 < len(known) else None
+        a, b = ws, we
+        for cs, ce in fine_chunks:
+            if cs <= ws <= ce:
+                # the speech before the first matched word: all of it when the previous line ended before this
+                # stretch began (a misheard first word), otherwise only a short lead-in
+                a = max(cs, ws - max_reach) if (prev_e is None or prev_e <= cs) else max(cs, ws - lead)
+            if cs <= we <= ce:
+                # likewise after the last matched word: a misheard last word ("unknowns" -> "that knowns")
+                # must not be cut off
+                b = min(ce, we + max_reach) if (next_s is None or next_s >= ce) else min(ce, we + tail)
+        a, b = a - pad, b + pad
+        if prev_e is not None:
+            a = max(a, (prev_e + ws) / 2 if prev_e > a else a)
+        if next_s is not None:
+            b = min(b, (we + next_s) / 2 if next_s < b else b)
+        out[idx], how[idx] = (max(0.0, a), b), 'words'
     for l, s, e in segs:
-        inside = [(max(s, a), min(e, b)) for a, b in fine_chunks if b > s + 0.02 and a < e - 0.02]
-        if not inside:
-            out[l.idx] = (s, e)
+        if l.idx in out:
             continue
-        w = word_ext.get(l.idx)
-        if w:
-            keep = [c for c in inside if c[1] > w[0] - 0.05 and c[0] < w[1] + 0.05]
-            if keep:
-                inside = keep
-        a, b = inside[0][0], inside[-1][1]
-        out[l.idx] = (max(s, a - pad), min(e, b + pad))
-    return out
+        # keep clear of the neighbours that WERE found by their words
+        before = [out[m.idx][1] for m in dlg if m.idx in how and how[m.idx] == 'words' and m.idx < l.idx]
+        after = [out[m.idx][0] for m in dlg if m.idx in how and how[m.idx] == 'words' and m.idx > l.idx]
+        s = max(s, before[-1]) if before else s
+        e = min(e, after[0]) if after else e
+        inside = [(max(s, a), min(e, b)) for a, b in fine_chunks if b > s + 0.02 and a < e - 0.02]
+        if inside and e > s:
+            out[l.idx] = (max(s, inside[0][0] - pad), min(e, inside[-1][1] + pad))
+            how[l.idx] = 'pauses'
+        else:
+            out[l.idx] = None          # nothing was said where this line should be: it is not in the take
+            how[l.idx] = 'absent'
+    return out, how
 
 
 # ----------------------------------------------------------------------------- plan one output file
@@ -137,6 +202,8 @@ def plan(items, extents):
                 segs[-1]['pause'] += secs
                 t += secs
         elif l.kind == 'dialogue':
+            if extents.get(l.idx) is None:
+                continue                # not in the take; clip.py reports it
             s, e = extents[l.idx]
             segs.append({'line': l, 'src': (s, e), 'dur': e - s, 'pic': pic, 'zoom': zoom, 'pause': 0.0, 't': t})
             t += e - s
