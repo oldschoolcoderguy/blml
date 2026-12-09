@@ -1,0 +1,11 @@
+build/
+exports/
+__pycache__/
+*.pyc
+takes/*
+retakes/*
+!takes/.keep
+!retakes/.keep
+*.wav
+*.mp3
+*.mp4
