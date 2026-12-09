@@ -1,0 +1,68 @@
+# OU_F01 - Operation: Unknown, Floor 1
+# Output: OU_F01_H1_rev1.mp4, OU_F01_H2_rev1.mp4, OU_F01_H3_rev1.mp4
+# Voice: BRENT-VLOG, unconverted. No colons or quotes inside a line.
+
+[FORMAT 9:16 captions=on tighten=0.15]
+
+[VARIANT H1]
+[CAM]
+[STAMP "We don't negotiate with unknowns."]
+BRENT-VLOG: A clip agency told me, we don't negotiate with unknowns.
+[STAMP "BIG CLIP"]
+BRENT-VLOG: So I took apart everything they publish.
+[STAMP off]
+BRENT-VLOG: Here's how it works.
+
+[VARIANT H2]
+[CAM]
+[STAMP "We don't negotiate with unknowns."]
+BRENT-VLOG: A clip agency told me, we don't negotiate with unknowns.
+[STAMP off]
+# deadpan
+BRENT-VLOG: Which is like calling a dirty peasant a dirty peasant.
+BRENT-VLOG: True, but rude to point out.
+[STAMP "BIG CLIP"]
+BRENT-VLOG: So I took apart everything they publish.
+
+[VARIANT H3]
+[CAM]
+[STAMP "BIG CLIP - 4 RULES"]
+BRENT-VLOG: One clip agency's whole public playbook comes down to four rules.
+[STAMP "We don't negotiate with unknowns."]
+BRENT-VLOG: I found them after they told me, we don't negotiate with unknowns.
+
+[BODY]
+[CAM zoom=1.15]
+[STAMP "42-59 s / median 52 / 9:16"]
+BRENT-VLOG: One. Length.
+BRENT-VLOG: Every clip I measured ran forty-two to fifty-nine seconds.
+BRENT-VLOG: The median was fifty-two. All vertical.
+
+[CUT filename-typing]
+[STAMP "H2_rev2 = hook 2, revision 2"]
+BRENT-VLOG: Two. The hook is tested, not written.
+BRENT-VLOG: A file name gave it away. H2, rev 2.
+BRENT-VLOG: Hook two, revision two.
+[CAM]
+[STAMP off]
+BRENT-VLOG: Same clip, different first line, and the numbers pick the winner.
+
+[CUT archive-scroll]
+[STAMP "ARCHIVE FIRST"]
+BRENT-VLOG: Three. They barely film.
+BRENT-VLOG: They mine what the client already recorded. Old podcasts, old talks.
+
+[CAM zoom=1.15]
+[STAMP "clip > link in bio > newsletter"]
+BRENT-VLOG: Four. The clip isn't the product.
+BRENT-VLOG: The link in the bio goes to a newsletter.
+BRENT-VLOG: Views are the bait. The email list is the business.
+
+[CAM]
+[STAMP off]
+BRENT-VLOG: I've got twenty years of recordings and no audience for any of it.
+BRENT-VLOG: So I'm running Big Clip's playbook on myself, in public, numbers included.
+[STAMP "OPERATION UNKNOWN / FLOOR 1"]
+BRENT-VLOG: Operation Unknown. Floor one.
+[STAMP "This clip: {runtime} seconds."]
+[PAUSE 1.0]
