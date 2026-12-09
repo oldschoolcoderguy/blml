@@ -171,14 +171,17 @@ reads like film, six like a sitcom. `push: 0` for dead still.
 ## 10. Setting up a new project
 
 1. Copy `toolkit/` to `<project>/radioplay/`. Create `<project>/build/`, `exports/`, `candidates/`.
-2. `pip install faster-whisper soundfile numpy pyyaml pillow requests` and have `ffmpeg` on the PATH. Offline
-   alignment instead of whisper: `pip install pocketsphinx` and use `--backend pocketsphinx`.
+2. `pip install -r requirements.txt` and have `ffmpeg` on the PATH. Offline alignment instead of whisper:
+   `pip install pocketsphinx` and use `--backend pocketsphinx`. `python selftest.py` proves the install in ten seconds
+   with no recording and no model.
 3. Edit `voices.yaml`: one entry per speaker tag you'll use. Leave `eleven_voice: null` for the performer's own voice.
 4. Edit `shots/shots.yaml`: write the `style` line first (it is the show's look; everything inherits it), then sets,
    then shots as the script names them. Start `refs/refs.yaml` with the recurring people and objects.
 5. Write `episodes/ep01.blml`. `episodes/example.blml` is a working one-minute example; build it against any WAV to
    see the placeholders, cards and stamps render.
 6. Record, `pipeline.py ... --partial`, `conform.py`, fix the script, `--reuse`, convert, drop images in, rebuild.
+7. The repo is upstream for the code. A project keeps its own copy beside its config; refresh it with
+   `.\sync.ps1 <project>\radioplay`, which copies the `.py` files and this README and touches nothing else.
 
 Secrets: never in a file. `set ELEVENLABS_API_KEY=...` per terminal (PowerShell: `$env:ELEVENLABS_API_KEY="..."`).
 

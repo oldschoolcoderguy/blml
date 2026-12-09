@@ -1,0 +1,8 @@
+# pip install -r requirements.txt     (ffmpeg must also be on the PATH)
+faster-whisper>=1.0
+soundfile>=0.12
+numpy>=1.24
+pyyaml>=6.0
+pillow>=10.0
+requests>=2.31
+# optional, offline alignment instead of whisper:  pocketsphinx
