@@ -65,7 +65,7 @@ def load_refs():
 def script_refs(path):
     """{cut src_line: [tags]} from '# refs: a, b' comment lines directly after a [CUT]."""
     out, cut_line = {}, None
-    for n, raw in enumerate(open(path, encoding='utf-8'), 1):
+    for n, raw in enumerate(S.read_text(path).splitlines(), 1):
         s = raw.strip()
         m = re.match(r'^\[CUT\s+(\S+)\]', s, re.I)
         if m:

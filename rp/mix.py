@@ -100,7 +100,11 @@ def load_library(folder):
     if os.path.exists(path):
         import yaml
         raw = yaml.safe_load(open(path, encoding='utf-8')) or {}
-        for name, ent in (raw.get('sfx') or raw).items():
+        entries = dict(raw.get('sfx') or {}) if 'sfx' in raw else dict(raw)
+        for k, v in raw.items():                      # entries added at top level by mistake still count
+            if k != 'sfx' and isinstance(v, dict):
+                entries.setdefault(k, v)
+        for name, ent in entries.items():
             if isinstance(ent, str):
                 ent = {'file': ent}
             lib[name.lower()] = ent

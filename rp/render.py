@@ -81,12 +81,29 @@ def render_overlay(base_img, overlay_png, path):
     Image.alpha_composite(img, ov).convert('RGB').save(path)
 
 
-def render_placeholder(name, path):
+def _shot_prompt(project, name):
+    """The shot's own prompt from shots/shots.yaml (no style/set text), so a placeholder says what the picture will be."""
+    try:
+        import yaml
+        d = yaml.safe_load(open(os.path.join(project, 'shots', 'shots.yaml'), encoding='utf-8')) or {}
+        e = (d.get('shots') or {}).get(name)
+        e = e if isinstance(e, dict) else {'prompt': e}
+        return ' '.join(str(e.get('prompt') or '').split())
+    except Exception:
+        return ''
+
+
+def render_placeholder(name, path, project=None):
     img = Image.new('RGB', (W, H), (27, 37, 50))
     d = ImageDraw.Draw(img)
-    f = _font(FONT_BOLD, 40)
-    d.text((60, H / 2 - 60), 'MISSING SHOT', font=f, fill=(226, 103, 60))
-    d.text((60, H / 2), f'shots/{name}.png', font=_font(FONT_MONO, 32), fill=(185, 180, 168))
+    d.text((60, 70), 'MISSING SHOT', font=_font(FONT_BOLD, 40), fill=(226, 103, 60))
+    d.text((60, 130), f'shots/{name}.png', font=_font(FONT_MONO, 30), fill=(185, 180, 168))
+    prompt = _shot_prompt(project, name) if project else ''
+    if prompt:
+        f = _font(FONT_MONO, 22)
+        y = 200
+        for ln in textwrap.wrap(prompt, 88)[:16]:
+            d.text((60, y), ln, font=f, fill=(140, 150, 165)); y += 30
     img.save(path)
 
 
@@ -277,7 +294,7 @@ def render(cues, total, mix_wav, project, out_dir, warnings, fmt_only=False, vid
             p = find_asset(shots, c['arg'], ['.png', '.jpg', '.jpeg', '.webp'])
             if not p:
                 p = os.path.join(work, f'missing-{c["arg"]}.png')
-                render_placeholder(c['arg'], p)
+                render_placeholder(c['arg'], p, project)
                 warnings.append(f"shot {c['arg']!r} not found in shots/ (src line {c['src_line']}); placeholder used")
             visual.append((p, c['t'], c['arg']))
         elif c['kind'] == 'card':

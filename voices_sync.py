@@ -12,6 +12,8 @@ The tag after the prefix must match the speaker tag in the script / voices.yaml 
 Only speakers whose eleven_voice is currently null are filled unless --force is given.
 """
 import os, sys, re, argparse
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from rp import script as S
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -49,7 +51,7 @@ def main():
     ap.add_argument('--prefix', default='BL')
     a = ap.parse_args()
     path = os.path.join(HERE, 'voices.yaml')
-    text = open(path, encoding='utf-8').read()
+    text = S.read_text(path)
     voices = fetch_voices()
     by_tag = {}
     for name, vid in voices.items():

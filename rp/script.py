@@ -12,18 +12,12 @@
     [MUSIC stop]               fade the bed out here
     SPEAKER:  dialogue text    a dialogue line (speaker tag must match voices.yaml)
 
-Video clips (clip.py) add four tags; the radioplay pipeline parses them and ignores them:
-    [FORMAT 9:16 captions=on tighten=0.15]   output shape, burned-in captions, gap left between lines (s)
-    [VARIANT name] ... [BODY]  one output file per variant: the variant's lines, then everything after [BODY]
-    [CAM] / [CAM zoom=1.15]    the picture is the take's own video, optionally punched in
-    [STAMP off]                clear the stamp
-
 Every non-blank line is one of the above. Dialogue may not wrap; one line = one line.
 """
 import re
 from dataclasses import dataclass, field
 
-TAG_RE = re.compile(r'^\[(CUT|CARD|STAMP|OVERLAY|SFX|PAUSE|MUSIC|FORMAT|VARIANT|BODY|CAM)\s*(.*?)\]\s*$', re.I)
+TAG_RE = re.compile(r'^\[(CUT|CARD|STAMP|OVERLAY|SFX|PAUSE|MUSIC)\s*(.*?)\]\s*$', re.I)
 SPK_RE = re.compile(r'^([A-Z][A-Z0-9_\- ]{0,30}):\s*(.+)$')
 WORD_RE = re.compile(r"[a-z0-9']+")
 
@@ -56,10 +50,20 @@ def norm_words(text: str):
     return WORD_RE.findall(t)
 
 
+def read_text(path: str) -> str:
+    """Read a script whatever encoding the editor saved it in (UTF-8 with or without BOM, or Word's UTF-16)."""
+    with open(path, 'rb') as fb:
+        data = fb.read()
+    if data.startswith((b'\xff\xfe', b'\xfe\xff')):
+        return data.decode('utf-16')
+    return data.decode('utf-8-sig')
+
+
 def parse(path: str):
     lines = []
-    with open(path, encoding='utf-8') as f:
-        for n, raw in enumerate(f, 1):
+    text = read_text(path)
+    if True:
+        for n, raw in enumerate(text.splitlines(), 1):
             s = raw.strip()
             if not s or s.startswith('#'):
                 continue
