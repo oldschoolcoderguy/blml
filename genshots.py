@@ -99,29 +99,65 @@ def next_index(cdir, name):
 
 
 # ------------------------------------------------------------------------------------------------ backends
+def _snapshot(dirs):
+    out = set()
+    for d in dirs:
+        if os.path.isdir(d):
+            for root, _, files in os.walk(d):
+                for f in files:
+                    if os.path.splitext(f)[1].lower() in IMG_EXT:
+                        out.add(os.path.join(root, f))
+                if root.count(os.sep) - d.count(os.sep) >= 2:
+                    break
+    return out
+
+
 def gen_codex(item, out_path, size, model=None):
-    gen_dir = os.path.join(os.path.expanduser(os.environ.get('CODEX_HOME', '~/.codex')), 'generated_images')
-    os.makedirs(gen_dir, exist_ok=True)
-    before = set(glob.glob(os.path.join(gen_dir, '*')))
+    exe = shutil.which('codex') or shutil.which('codex.cmd') or shutil.which('codex.exe')
+    if not exe:
+        raise RuntimeError('Codex CLI not found. Install Node (winget install OpenJS.NodeJS.LTS), open a new window, '
+                           'npm install -g @openai/codex, codex login  —  or use --backend api with OPENAI_API_KEY set')
+    codex_home = os.path.expanduser(os.environ.get('CODEX_HOME', '~/.codex'))
+    watch = [os.path.join(codex_home, 'generated_images'), codex_home, HERE, os.getcwd(), os.path.dirname(out_path)]
+    before = _snapshot(watch)
+    t0 = time.time()
     refs = [p for _, p in item['refs'] if p]
     instr = ("$imagegen Generate exactly ONE image, aspect 16:9 (size " + size + "), using the prompt below VERBATIM — "
              "do not paraphrase, shorten, add or remove anything. The attached images are references for the recurring "
-             "people, objects and places the prompt mentions; match them. Do nothing else, edit no files, and reply with "
-             "the saved image path only.\n\nPROMPT:\n" + item['prompt'])
-    cmd = ['codex', 'exec', '--full-auto', '-C', HERE]
-    if model:
-        cmd += ['-m', model]
-    if refs:
-        cmd += ['-i', ','.join(refs)]
-    cmd.append(instr)
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=900)
-    new = [p for p in glob.glob(os.path.join(gen_dir, '*')) if p not in before and os.path.splitext(p)[1].lower() in IMG_EXT]
+             "people, objects and places the prompt mentions; match them. Save the image as " + out_path.replace('\\', '/') +
+             " . Do nothing else, edit no other files, and reply with the saved image path only.\n\nPROMPT:\n" + item['prompt'])
+    cdir = os.path.dirname(out_path)
+    # flag sets, most capable first; an older CLI that rejects a flag ("unexpected argument") gets the next set
+    skip = ['--skip-git-repo-check']            # the radioplay folder is not a git repo, and need not be
+    attempts = [skip + ['--sandbox', 'workspace-write', '--add-dir', cdir, '-C', HERE],
+                skip + ['--sandbox', 'workspace-write', '-C', HERE],
+                skip + ['-C', HERE],
+                ['-C', HERE],
+                []]
+    log = os.path.join(cdir, 'codex-last.log')
+    r = None
+    for flags in attempts:
+        cmd = [exe, 'exec'] + flags
+        if model:
+            cmd += ['-m', model]
+        if refs:
+            cmd += ['-i', ','.join(refs)]
+        # the prompt goes in on stdin: a .cmd wrapper on Windows mangles a long quoted argument
+        r = subprocess.run(cmd, input=instr, capture_output=True, text=True, timeout=900, encoding='utf-8', errors='replace')
+        with open(log, 'a' if flags is not attempts[0] else 'w', encoding='utf-8') as f:
+            f.write('CMD: ' + ' '.join(cmd) + '  < prompt on stdin\n\n--- stdout ---\n' + (r.stdout or '') +
+                    '\n--- stderr ---\n' + (r.stderr or '') + '\n\n')
+        if r.returncode == 0 or 'unexpected argument' not in (r.stderr or ''):
+            break
+    if os.path.exists(out_path) and os.path.getmtime(out_path) >= t0 - 1:
+        return                                   # it did what it was told
+    new = [p for p in _snapshot(watch) - before if os.path.getmtime(p) >= t0 - 1]
     if not new:
-        raise RuntimeError('codex produced no image.\n' + (r.stdout[-800:] + r.stderr[-800:]))
+        raise RuntimeError(f'codex produced no image (exit {r.returncode}); its output is in {log}')
     new.sort(key=os.path.getmtime)
     shutil.move(new[-1], out_path)
-    for extra in new[:-1]:               # it was told one; if it made more, keep them numbered too
-        shutil.move(extra, out_path.replace('.png', '-extra.png'))
+    for i, extra in enumerate(new[:-1], 1):      # it was told one; if it made more, keep them
+        shutil.move(extra, out_path.replace('.png', f'-extra{i}.png'))
 
 
 def gen_api(item, out_path, size, model=None):
@@ -199,15 +235,8 @@ def main():
     os.makedirs(cdir, exist_ok=True)
 
     if a.approve:
-        name, nn = a.approve
-        src = os.path.join(cdir, f'{name}-{int(nn):02d}.png')
-        if not os.path.exists(src):
-            sys.exit(f'no such candidate: {src}')
-        dst = os.path.join(HERE, 'shots', name + '.png')
-        if os.path.exists(dst):
-            shutil.move(dst, os.path.join(cdir, f'{name}-replaced-{time.strftime("%Y%m%d-%H%M")}.png'))
-        shutil.copy2(src, dst)
-        print(f'approved -> {dst}')
+        import tidy
+        tidy.approve('shots', a.approve[0], a.approve[1])
         write_sheet(cdir)
         return
 
